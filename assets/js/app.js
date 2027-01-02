@@ -98,10 +98,22 @@
     void sheetRoot.offsetWidth;
     sheetRoot.classList.add('open');
   }
+  var confirmAction = null;
   function closeSheet() {
+    confirmAction = null;
     sheetRoot.classList.remove('open');
     clearTimeout(sheetTimer);
     sheetTimer = setTimeout(function () { sheetRoot.innerHTML = ''; sheetKind = ''; }, 380);
+  }
+  /* 应用内确认框：飞牛桌面端 WebView 里 window.confirm 会被拦截，不能用原生弹窗。 */
+  function askConfirm(title, sub, label, onOk, danger) {
+    var dangerStyle = 'flex:1;background:#B3261E;color:#fff;border-color:#B3261E';
+    openSheet('<h3>' + esc(title) + '</h3><p class="sheet-sub">' + esc(sub || '') + '</p>'
+      + '<div style="display:flex;gap:8px;margin-top:16px">'
+      + '<button class="btn soft" style="flex:1" data-act="close-sheet">取消</button>'
+      + '<button class="btn" style="' + (danger ? dangerStyle : 'flex:1') + '" data-act="confirm-ok">' + esc(label || '确定') + '</button>'
+      + '</div>', 'confirm');
+    confirmAction = onOk || null;
   }
   function tile(t, icon) { return '<div class="icon-tile" style="--tb:' + t.bg + ';--tc:' + t.color + '">' + QJ.ic(icon) + '</div>'; }
 
@@ -548,6 +560,14 @@
     switch (act) {
       /* --- 通用 --- */
       case 'close-sheet': closeSheet(); break;
+      case 'confirm-ok': {
+        var okAct = confirmAction;
+        if (!okAct) break;
+        confirmAction = null;
+        closeSheet();
+        okAct();
+        break;
+      }
       case 'open-auto-sheet': openSheet(autoSheet(), 'auto'); break;
       case 'open-eco-sheet': openSheet(ecoSheet(), 'eco'); break;
       case 'edit-room': {
@@ -611,9 +631,13 @@
       }
       case 'toggle-setting': {
         var key = el.getAttribute('data-key');
+        if (key !== 'notify' && key !== 'dnd') break;
         QJS.settings[key] = !QJS.settings[key];
+        if (QJ.saveSettings) QJ.saveSettings();
         if (current.name === 'me') paint(true);
         if (sheetRoot.classList.contains('open') && sheetKind === 'settings') openSheet(settingsSheet(), 'settings');
+        if (key === 'notify') toast(QJS.settings.notify ? '已开启消息推送：新消息会弹出提醒' : '已关闭消息推送：新消息仍会进入消息中心');
+        else toast(QJS.settings.dnd ? '已开启夜间免打扰：22:00–07:00 不弹出提醒' : '已关闭夜间免打扰');
         break;
       }
 
@@ -1034,12 +1058,13 @@
         var did = el.getAttribute('data-id');
         var camD = QJ.camLive && QJ.camLive.camById(did);
         if (!camD) break;
-        if (!window.confirm('移除摄像头「' + camD.name + '」？中枢将停止转发它的画面。')) break;
-        QJ.live.removeCamera(did).then(function (res) {
-          if (!res || !res.ok) { toast('移除失败：' + ((res && res.message) || '未知错误'), true); return; }
-          toast('已移除「' + camD.name + '」');
-          go('#/security');
-        });
+        askConfirm('移除摄像头「' + camD.name + '」？', '中枢将停止转发它的画面，已录制的本地片段不会被删除。', '移除', function () {
+          QJ.live.removeCamera(did).then(function (res) {
+            if (!res || !res.ok) { toast('移除失败：' + ((res && res.message) || '未知错误'), true); return; }
+            toast('已移除「' + camD.name + '」');
+            go('#/security');
+          });
+        }, true);
         break;
       }
       case 'lcam-ch': {
@@ -1088,12 +1113,13 @@
       case 'lcam-preset-del': {
         var xid = el.getAttribute('data-id'), xtok = el.getAttribute('data-token');
         if (!xid || !xtok || !QJ.live.cameraDeletePreset) break;
-        if (!window.confirm('删除预置位 ' + xtok + '？')) break;
-        QJ.live.cameraDeletePreset(xid, xtok).then(function (res) {
-          if (!res || !res.ok) { toast('删除预置位失败：' + ((res && res.message) || '未知错误'), true); return; }
-          toast('已删除预置位');
-          QJ.camLive.loadPresets(xid);
-        });
+        askConfirm('删除预置位 ' + xtok + '？', '删除后需要重新把摄像头转到该位置并保存预置位。', '删除', function () {
+          QJ.live.cameraDeletePreset(xid, xtok).then(function (res) {
+            if (!res || !res.ok) { toast('删除预置位失败：' + ((res && res.message) || '未知错误'), true); return; }
+            toast('已删除预置位');
+            QJ.camLive.loadPresets(xid);
+          });
+        }, true);
         break;
       }
       case 'lcam-seg': {

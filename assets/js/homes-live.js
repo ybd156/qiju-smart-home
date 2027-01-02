@@ -89,12 +89,41 @@
   QJ.homesLive = api;
 
   /* ---------------- 弹层：移动到家庭 ---------------- */
+  var dialogOk = null;
   function sheetRoot() { return document.getElementById('sheet-root'); }
   function closeSheet() {
+    dialogOk = null;
     var root = sheetRoot();
     if (!root) return;
     root.classList.remove('open');
     setTimeout(function () { if (!root.classList.contains('open')) root.innerHTML = ''; }, 380);
+  }
+  /* 应用内对话框：替代 window.prompt / window.confirm（飞牛桌面端 WebView 不支持原生弹窗）。 */
+  function openHomeDialog(opts) {
+    var root = sheetRoot();
+    if (!root) return;
+    var hasInput = opts.input !== false;
+    var dangerStyle = 'flex:1;background:#B3261E;color:#fff;border-color:#B3261E';
+    root.innerHTML = '<div class="sheet-backdrop" data-act="home-sheet-close"></div>'
+      + '<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-grab"></div>'
+      + '<h3>' + esc(opts.title) + '</h3><p class="sheet-sub">' + esc(opts.sub || '') + '</p>'
+      + (hasInput ? '<div class="field"><input id="home-dialog-input" type="text" maxlength="40" autocomplete="off" value="' + esc(opts.value || '') + '" placeholder="' + esc(opts.placeholder || '') + '"></div>' : '')
+      + '<div id="home-dialog-err" style="display:none;color:#B3261E;font-size:12.5px;margin:8px 2px 0"></div>'
+      + '<div style="display:flex;gap:8px;margin-top:14px">'
+      + '<button class="btn soft" style="flex:1" data-act="home-sheet-close">取消</button>'
+      + '<button class="btn" style="' + (opts.danger ? dangerStyle : 'flex:1') + '" id="home-dialog-ok" data-act="home-dialog-ok">' + esc(opts.confirmLabel || '确定') + '</button>'
+      + '</div></div>';
+    dialogOk = opts.onOk || null;
+    void root.offsetWidth;
+    root.classList.add('open');
+    if (hasInput) setTimeout(function () {
+      var i = document.getElementById('home-dialog-input');
+      if (i) { i.focus(); try { i.select(); } catch (e) { /* noop */ } }
+    }, 60);
+  }
+  function dialogFail(btn, err, msg) {
+    if (btn) { btn.disabled = false; btn.textContent = btn.getAttribute('data-label') || '确定'; }
+    if (err) { err.textContent = msg; err.style.display = 'block'; }
   }
   function openMoveSheet(deviceId) {
     var hs = list();
@@ -138,26 +167,37 @@
     var live = L();
     switch (act) {
       case 'home-create': {
-        var name = window.prompt('新家庭名称（1–40 个字符）', '');
-        if (name == null) return true;
-        name = String(name).trim();
-        if (!name) { toast('家庭名称不能为空', true); return true; }
-        live.homesApi('POST', '/homes', { name: name }).then(function (res) {
-          if (!res.ok) { toast('创建失败：' + res.message, true); return; }
-          applyAndRefresh(res.data, { light: true }).then(function () { toast('已创建家庭「' + name + '」'); });
+        openHomeDialog({
+          title: '新建家庭', sub: '给新家庭起个名字（1–40 个字符）。每个家庭拥有独立的场景、自动化、安防与消息。',
+          value: '', placeholder: '例如：父母家 / 出租屋', confirmLabel: '创建',
+          onOk: function (name, fail, btn, err) {
+            var nm = String(name || '').trim();
+            if (!nm) return fail('家庭名称不能为空');
+            if (nm.length > 40) return fail('家庭名称不能超过 40 个字符');
+            live.homesApi('POST', '/homes', { name: nm }).then(function (res) {
+              if (!res.ok) { fail('创建失败：' + res.message); return; }
+              closeSheet();
+              applyAndRefresh(res.data, { light: true }).then(function () { toast('已创建家庭「' + nm + '」'); });
+            }, function () { fail('创建失败：网络异常，请重试'); });
+          }
         });
         return true;
       }
       case 'home-rename': {
         var cur = findHome(id);
         if (!cur) return true;
-        var next = window.prompt('修改家庭名称（1–40 个字符）', cur.name);
-        if (next == null) return true;
-        next = String(next).trim();
-        if (!next) { toast('家庭名称不能为空', true); return true; }
-        live.homesApi('PUT', '/homes/' + encodeURIComponent(id), { name: next }).then(function (res) {
-          if (!res.ok) { toast('改名失败：' + res.message, true); return; }
-          applyAndRefresh(res.data, { light: true }).then(function () { toast('已改名为「' + next + '」'); });
+        openHomeDialog({
+          title: '修改家庭名称', sub: '输入新的家庭名称（1–40 个字符）。', value: cur.name, confirmLabel: '保存',
+          onOk: function (next, fail) {
+            next = String(next || '').trim();
+            if (!next) return fail('家庭名称不能为空');
+            if (next.length > 40) return fail('家庭名称不能超过 40 个字符');
+            live.homesApi('PUT', '/homes/' + encodeURIComponent(id), { name: next }).then(function (res) {
+              if (!res.ok) { fail('改名失败：' + res.message); return; }
+              closeSheet();
+              applyAndRefresh(res.data, { light: true }).then(function () { toast('已改名为「' + next + '」'); });
+            }, function () { fail('改名失败：网络异常，请重试'); });
+          }
         });
         return true;
       }
@@ -178,16 +218,22 @@
         var h = findHome(id);
         if (!h) return true;
         if (list().length <= 1) { toast('至少保留一个家庭', true); return true; }
-        if (!window.confirm('删除家庭「' + h.name + '」？\n它的场景、自动化、安防与消息会被清理，设备回归默认家庭。')) return true;
-        live.homesApi('DELETE', '/homes/' + encodeURIComponent(id)).then(function (res) {
-          if (!res.ok) { toast('删除失败：' + res.message, true); return; }
-          var wasCurrent = id === currentId();
-          if (res.data && live.applyHomesState) live.applyHomesState(res.data);
-          var p = live.refreshAll ? live.refreshAll() : Promise.resolve();
-          p.then(function () {
-            if (wasCurrent) afterSwitch((res.data && nameOf(res.data.current_home_id)) || '默认家庭');
-            else { if (live.repaint) live.repaint(); toast('已删除家庭「' + h.name + '」'); }
-          });
+        openHomeDialog({
+          title: '删除家庭「' + h.name + '」？', sub: '它的场景、自动化、安防与消息会被清理，设备回归默认家庭。此操作不可恢复。',
+          input: false, confirmLabel: '删除家庭', danger: true,
+          onOk: function (_, fail) {
+            live.homesApi('DELETE', '/homes/' + encodeURIComponent(id)).then(function (res) {
+              if (!res.ok) { fail('删除失败：' + res.message); return; }
+              closeSheet();
+              var wasCurrent = id === currentId();
+              if (res.data && live.applyHomesState) live.applyHomesState(res.data);
+              var p = live.refreshAll ? live.refreshAll() : Promise.resolve();
+              p.then(function () {
+                if (wasCurrent) afterSwitch((res.data && nameOf(res.data.current_home_id)) || '默认家庭');
+                else { if (live.repaint) live.repaint(); toast('已删除家庭「' + h.name + '」'); }
+              });
+            }, function () { fail('删除失败：网络异常，请重试'); });
+          }
         });
         return true;
       }
@@ -212,6 +258,22 @@
         });
         return true;
       }
+      case 'home-dialog-ok': {
+        var okFn = dialogOk;
+        if (!okFn) return true;
+        var btn = document.getElementById('home-dialog-ok');
+        var err = document.getElementById('home-dialog-err');
+        var input = document.getElementById('home-dialog-input');
+        var val = input ? input.value : '';
+        if (btn) {
+          btn.setAttribute('data-label', btn.textContent);
+          btn.disabled = true;
+          btn.textContent = '处理中…';
+        }
+        if (err) { err.style.display = 'none'; err.textContent = ''; }
+        okFn(val, function (msg) { dialogFail(btn, err, msg); }, btn, err);
+        return true;
+      }
       case 'home-sheet-close':
         closeSheet();
         return true;
@@ -229,4 +291,19 @@
     if (e.stopImmediatePropagation) e.stopImmediatePropagation(); else e.stopPropagation();
     handle(act, el);
   }, true);
+
+  /* 对话框键盘操作：输入框内 Enter 确认，Esc 取消。 */
+  document.addEventListener('keydown', function (e) {
+    var input = document.getElementById('home-dialog-input');
+    if (!input) return;
+    if (e.key === 'Enter' && (e.target === input || e.target === document.getElementById('home-dialog-ok'))) {
+      e.preventDefault();
+      var ok = document.getElementById('home-dialog-ok');
+      if (ok && !ok.disabled) ok.click();
+    } else if (e.key === 'Escape') {
+      var root = sheetRoot();
+      var cancel = root && root.querySelector('[data-act="home-sheet-close"]');
+      if (cancel) cancel.click();
+    }
+  });
 })();

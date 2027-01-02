@@ -469,7 +469,7 @@ dependencies = [
 
 [[package]]
 name = "dwell-account"
-version = "2027.102.10"
+version = "2027.102.11"
 dependencies = [
  "aes",
  "axum",
@@ -491,7 +491,7 @@ dependencies = [
 
 [[package]]
 name = "dwell-api"
-version = "2027.102.10"
+version = "2027.102.11"
 dependencies = [
  "async-trait",
  "axum",
@@ -516,7 +516,7 @@ dependencies = [
 
 [[package]]
 name = "dwell-camera"
-version = "2027.102.10"
+version = "2027.102.11"
 dependencies = [
  "base64 0.22.1",
  "md-5",
@@ -533,7 +533,7 @@ dependencies = [
 
 [[package]]
 name = "dwell-core"
-version = "2027.102.10"
+version = "2027.102.11"
 dependencies = [
  "async-trait",
  "serde",
@@ -545,7 +545,7 @@ dependencies = [
 
 [[package]]
 name = "dwell-diy"
-version = "2027.102.10"
+version = "2027.102.11"
 dependencies = [
  "async-trait",
  "axum",
@@ -561,7 +561,7 @@ dependencies = [
 
 [[package]]
 name = "dwell-energy"
-version = "2027.102.10"
+version = "2027.102.11"
 dependencies = [
  "serde",
  "serde_json",
@@ -570,7 +570,7 @@ dependencies = [
 
 [[package]]
 name = "dwell-gree"
-version = "2027.102.10"
+version = "2027.102.11"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -587,7 +587,7 @@ dependencies = [
 
 [[package]]
 name = "dwell-midea"
-version = "2027.102.10"
+version = "2027.102.11"
 dependencies = [
  "aes",
  "async-trait",
@@ -607,7 +607,7 @@ dependencies = [
 
 [[package]]
 name = "dwell-relay"
-version = "2027.102.10"
+version = "2027.102.11"
 dependencies = [
  "anyhow",
  "axum",
@@ -623,7 +623,7 @@ dependencies = [
 
 [[package]]
 name = "dwell-sim"
-version = "2027.102.10"
+version = "2027.102.11"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -641,7 +641,7 @@ dependencies = [
 
 [[package]]
 name = "dwell-store"
-version = "2027.102.10"
+version = "2027.102.11"
 dependencies = [
  "async-trait",
  "chacha20poly1305",
@@ -661,7 +661,7 @@ dependencies = [
 
 [[package]]
 name = "dwell-xiaomi"
-version = "2027.102.10"
+version = "2027.102.11"
 dependencies = [
  "aes",
  "async-trait",
@@ -689,7 +689,7 @@ dependencies = [
 
 [[package]]
 name = "dwelld"
-version = "2027.102.10"
+version = "2027.102.11"
 dependencies = [
  "anyhow",
  "async-trait",

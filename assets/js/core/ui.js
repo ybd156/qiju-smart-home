@@ -9,6 +9,30 @@
     settings: { notify: true, dnd: false }
   };
 
+  /* 通用设置是「仅保存在本机」的偏好：从 localStorage 恢复，刷新/重开应用不丢失。 */
+  var SETTINGS_KEY = 'dwell.settings.v1';
+  (function loadSettings() {
+    try {
+      var raw = window.localStorage && localStorage.getItem(SETTINGS_KEY);
+      if (!raw) return;
+      var saved = JSON.parse(raw);
+      if (!saved || typeof saved !== 'object') return;
+      if (typeof saved.notify === 'boolean') QJS.settings.notify = saved.notify;
+      if (typeof saved.dnd === 'boolean') QJS.settings.dnd = saved.dnd;
+    } catch (e) { /* 隐私模式或损坏数据：退回默认值 */ }
+  })();
+  QJ.saveSettings = function () {
+    try {
+      if (!window.localStorage) return;
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({ notify: !!QJS.settings.notify, dnd: !!QJS.settings.dnd }));
+    } catch (e) { /* 忽略写入失败 */ }
+  };
+  QJ.dndActive = function () {
+    if (!QJS.settings || !QJS.settings.dnd) return false;
+    var h = new Date().getHours();
+    return h >= 22 || h < 7;
+  };
+
   function ic(n, c) { return QJ.ic(n, c); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]; }); }
   QJ.esc = esc;

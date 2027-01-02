@@ -571,6 +571,31 @@
   // 用中枢返回的全量应用状态替换前端数据；QJ.SCENES 保持同一数组引用原地更新
   function applyAppState(state) {
     if (!state || !Array.isArray(state.scenes) || !Array.isArray(state.automations) || !Array.isArray(state.messages)) return;
+    /* 新消息提醒：按消息 id 判断增量，首次快照只建基线；受「消息推送 / 夜间免打扰」偏好控制。 */
+    var firstState = !live._msgBaseline;
+    if (!live._msgSeen) live._msgSeen = Object.create(null);
+    var freshMsgs = [];
+    state.messages.forEach(function (m) {
+      if (!m || !m.id) return;
+      if (!live._msgSeen[m.id]) {
+        live._msgSeen[m.id] = 1;
+        if (!m.read) freshMsgs.push(m);
+      }
+    });
+    live._msgBaseline = true;
+    if (Object.keys(live._msgSeen).length > 800) {
+      live._msgSeen = Object.create(null);
+      state.messages.forEach(function (m) { if (m && m.id) live._msgSeen[m.id] = 1; });
+    }
+    if (!firstState && freshMsgs.length && hooks.toast) {
+      var st = window.QJS && window.QJS.settings;
+      var dnd = QJ.dndActive ? QJ.dndActive() : false;
+      if ((!st || st.notify !== false) && !dnd) {
+        freshMsgs.sort(function (a, b) { return (Number(b.ts) || 0) - (Number(a.ts) || 0); });
+        var newest = freshMsgs[0];
+        hooks.toast('新消息：' + esc(newest.title || '设备通知') + (freshMsgs.length > 1 ? ' 等 ' + freshMsgs.length + ' 条' : ''), false);
+      }
+    }
     var scenes = state.scenes.map(mapScene);
     if (Array.isArray(QJ.SCENES)) {
       QJ.SCENES.length = 0;

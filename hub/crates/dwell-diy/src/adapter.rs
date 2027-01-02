@@ -236,7 +236,7 @@ impl DiyAdapter {
             .filter_map(|e| e.runtime.last_seen_at)
             .max()
             .unwrap_or(0);
-        let mut h = AdapterHealth::new(Eco::Esp32, online > 0 || total == 0);
+        let mut h = AdapterHealth::new(Eco::Esp32, online > 0);
         h.detail = Some(if total == 0 {
             "尚未配对自研设备".to_string()
         } else {

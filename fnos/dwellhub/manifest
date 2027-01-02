@@ -1,5 +1,5 @@
 appname = dwellhub
-version = 2027.102.10
+version = 2027.102.11
 display_name = 栖居
 desc = 家庭局域网内的智能家居中枢：接入小米米家、格力、美的设备与 ONVIF / RTSP / GB28181 摄像头，提供场景自动化、安防消息和在线更新。
 source = thirdparty
